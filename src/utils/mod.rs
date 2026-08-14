@@ -186,7 +186,7 @@ pub fn round_logical_in_physical_max1(scale: f64, logical: f64) -> f64 {
         return 0.;
     }
 
-    (logical * scale).max(1.).round() / scale
+    (logical.abs() * scale).max(1.).round() / scale * logical.signum()
 }
 
 pub fn floor_logical_in_physical_max1(scale: f64, logical: f64) -> f64 {

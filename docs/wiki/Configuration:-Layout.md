@@ -298,6 +298,8 @@ layout {
 
 Set the thickness of the border in logical pixels.
 
+If the width is negative, the border is drawn into the window instead of growing outwards. The window's total size remains the same, but the border draws over the edges of the window content. This can be used to, for example, draw a transparent trim over the edges of the window content, as Adwaita apps do.
+
 <sup>Since: 0.1.7</sup> You can use fractional values.
 The value will be rounded to physical pixels according to the scale factor of every output.
 For example, `width 0.5` on an output with `scale 2` will result in one physical-pixel thick borders.

@@ -57,7 +57,7 @@ impl FocusRing {
     #[allow(clippy::too_many_arguments)]
     pub fn update_render_elements(
         &mut self,
-        win_size: Size<f64, Logical>,
+        mut win_size: Size<f64, Logical>,
         is_active: bool,
         is_border: bool,
         is_urgent: bool,
@@ -66,7 +66,15 @@ impl FocusRing {
         scale: f64,
         alpha: f32,
     ) {
-        let width = self.config.width;
+        let mut width = self.config.width.abs();
+        // Reuse the outward-border geometry, then shift it back inside the window.
+        let inset = if self.config.width < 0. {
+            width = width.min(win_size.w / 2.).min(win_size.h / 2.);
+            width
+        } else {
+            0.
+        };
+        win_size -= Size::from((inset, inset)).upscale(2.);
         self.full_size = win_size + Size::from((width, width)).upscale(2.);
         self.is_border = is_border;
 
@@ -97,7 +105,8 @@ impl FocusRing {
         // Set the defaults for solid color + rounded corners.
         let gradient = gradient.unwrap_or_else(|| Gradient::from(color));
 
-        let full_rect = Rectangle::new(Point::from((-width, -width)), self.full_size);
+        let offset = Point::from((inset, inset));
+        let full_rect = Rectangle::new(Point::from((-width, -width)) + offset, self.full_size);
         let gradient_area = match gradient.relative_to {
             GradientRelativeTo::Window => full_rect,
             GradientRelativeTo::WorkspaceView => view_rect,
@@ -175,6 +184,10 @@ impl FocusRing {
             self.sizes[7] = Size::from((bottom_left, bottom_left));
             self.locations[7] = Point::from((-width, win_size.h + width - bottom_left));
 
+            for loc in &mut self.locations {
+                *loc += offset;
+            }
+
             for (buf, size) in zip(&mut self.buffers, self.sizes) {
                 buf.resize(size);
             }
@@ -197,7 +210,7 @@ impl FocusRing {
         } else {
             self.sizes[0] = self.full_size;
             self.buffers[0].resize(self.sizes[0]);
-            self.locations[0] = Point::from((-width, -width));
+            self.locations[0] = Point::from((-width, -width)) + offset;
 
             self.borders[0].update(
                 self.sizes[0],
@@ -225,10 +238,8 @@ impl FocusRing {
             return;
         }
 
-        let border_width = -self.locations[0].y;
-
         // If drawing as a border with width = 0, then there's nothing to draw.
-        if self.is_border && border_width == 0. {
+        if self.is_border && self.config.width == 0. {
             return;
         }
 
@@ -259,7 +270,11 @@ impl FocusRing {
     }
 
     pub fn width(&self) -> f64 {
-        self.config.width
+        self.config.width.max(0.)
+    }
+
+    pub fn is_inset(&self) -> bool {
+        self.config.width < 0.
     }
 
     pub fn is_off(&self) -> bool {

@@ -507,7 +507,7 @@ impl<W: LayoutElement> Tile<W> {
         self.border.update_render_elements(
             border_window_size,
             is_active,
-            !draw_border_with_background,
+            self.border.is_inset() || !draw_border_with_background,
             self.window.is_urgent(),
             Rectangle::new(
                 view_rect.loc - Point::from((border_width, border_width)),
@@ -542,7 +542,7 @@ impl<W: LayoutElement> Tile<W> {
         self.focus_ring.update_render_elements(
             animated_tile_size,
             is_active,
-            !draw_focus_ring_with_background,
+            self.focus_ring.is_inset() || !draw_focus_ring_with_background,
             self.window.is_urgent(),
             view_rect,
             radius,
@@ -1122,6 +1122,16 @@ impl<W: LayoutElement> Tile<W> {
             &mut |elem| push(elem.into()),
         );
 
+        // Render inset decorations above the main window contents. Popups remain above them.
+        if self.border.is_inset() && self.visual_border_width().is_some() {
+            self.border
+                .render(ctx.renderer, location, &mut |elem| push(elem.into()));
+        }
+        if focus_ring && expanded_progress < 1. && self.focus_ring.is_inset() {
+            self.focus_ring
+                .render(ctx.renderer, location, &mut |elem| push(elem.into()));
+        }
+
         // If we're resizing, try to render a shader, or a fallback.
         let mut pushed_resize = false;
         if let Some(resize) = &self.resize_animation {
@@ -1317,7 +1327,10 @@ impl<W: LayoutElement> Tile<W> {
             }
         }
 
-        if let Some(width) = self.visual_border_width() {
+        if let Some(width) = self
+            .visual_border_width()
+            .filter(|_| !self.border.is_inset())
+        {
             self.border.render(
                 ctx.renderer,
                 location + Point::from((width, width)),
@@ -1329,7 +1342,7 @@ impl<W: LayoutElement> Tile<W> {
         // being outside the monitor or obscured by a solid colored bar, but it is visible under
         // semitransparent bars in maximized state (which is a bit weird) and in the overview (also
         // a bit weird).
-        if focus_ring && expanded_progress < 1. {
+        if focus_ring && expanded_progress < 1. && !self.focus_ring.is_inset() {
             self.focus_ring
                 .render(ctx.renderer, location, &mut |elem| push(elem.into()));
         }
